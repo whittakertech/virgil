@@ -7,6 +7,15 @@ import { ensureParentDir } from '../utils/fs.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Resolve the OG template path a run will use: a caller-provided template, else
+ * the packaged default. Exported so the engine can fingerprint the *same* file it
+ * renders with (as a CAS input), keeping detection and rendering consistent.
+ */
+export function resolveOgTemplatePath(custom?: string): string {
+  return custom || join(__dirname, '../templates/og-default.html');
+}
+
 export interface OGImageContext {
   brand: BrandConfig;
   product: ProductConfig;
@@ -31,7 +40,7 @@ export async function generateOGImage(
   outputPath: string
 ): Promise<void> {
   // Load template
-  const templatePath = ctx.templatePath || join(__dirname, '../templates/og-default.html');
+  const templatePath = resolveOgTemplatePath(ctx.templatePath);
   let html = await readFile(templatePath, 'utf-8');
 
   const renderCtx = {
@@ -82,9 +91,10 @@ export async function generateOGImage(
 }
 
 /**
- * Generate filename for OG image with cache-busting timestamp
+ * Filename for an OG image. Stable (`<id>.png`, overwritten in place) so CAS can
+ * memoize it by inspecting the file; cache-busting now lives in the manifest URL
+ * (`/og/<id>.png?v=<fingerprint>`) rather than in the filename.
  */
 export function generateOGImageFilename(id: string): string {
-  const timestamp = Math.floor(Date.now() / 1000);
-  return `${id}.${timestamp}.png`;
+  return `${id}.png`;
 }

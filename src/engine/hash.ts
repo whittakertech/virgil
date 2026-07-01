@@ -15,18 +15,17 @@ function stableStringify(value: unknown): string {
   }
 
   if (Array.isArray(value)) {
-    return JSON.stringify(value.map(stableStringify));
+    return `[${value.map(stableStringify).join(',')}]`;
   }
 
   const obj = value as Record<string, unknown>;
   const sortedKeys = Object.keys(obj).sort();
 
-  const normalized: Record<string, unknown> = {};
-  for (const key of sortedKeys) {
-    normalized[key] = obj[key];
-  }
+  const parts = sortedKeys.map(
+    (key) => `${JSON.stringify(key)}:${stableStringify(obj[key])}`
+  );
 
-  return JSON.stringify(normalized);
+  return `{${parts.join(',')}}`;
 }
 
 /**
