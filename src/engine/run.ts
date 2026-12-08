@@ -51,31 +51,35 @@ export async function run(options: RunOptions): Promise<RunResult> {
     const recipe = buildRecipe(spec, plan, templatePath);
     const store = new JsonFileStore(paths.cas);
 
-    // CAS calls `execute` only for artifacts that need regenerating. `index`
-    // aligns with the plan (recipe.artifacts is built in plan order).
+    // CAS calls `execute` only for artifacts that need regenerating, with `index`
+    // aligned to the plan (recipe.artifacts is built in plan order). A throw here
+    // is isolated by CAS to this one artifact — no manifest is recorded (so it
+    // stays stale/missing and retries next run) and the rest of the pass still
+    // proceeds. So we just generate and let failures propagate; CAS collects them
+    // into `reconciliation.errors`, which we map back to output ids below.
     const execute = async (_artifact: ArtifactSpec, index: number): Promise<void> => {
       const item = plan[index];
       if (options.verbose) {
         console.log(`🔨 Generating ${item.output.id}`);
       }
-      try {
-        await generateAndRecord(spec, item, manifest);
-        result.generated++;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        result.errors.push(`${item.output.id}: ${message}`);
-        // Re-throw so CAS does NOT record a manifest for a failed artifact — it
-        // stays stale/missing and is retried on the next run.
-        throw err;
-      }
+      await generateAndRecord(spec, item, manifest);
+      result.generated++;
     };
 
     const reconciliation = await reconcile(recipe, store, execute);
 
+    // Per-artifact generator failures CAS isolated — report each with its id.
+    const failedKeys = new Set(reconciliation.errors.map((e) => e.key));
+    for (const { index, error } of reconciliation.errors) {
+      const item = plan[index];
+      result.errors.push(`${item?.output.id ?? `artifact ${index}`}: ${error.message}`);
+    }
+
     // Everything CAS didn't regenerate: unchanged (skip) or orphaned (present
     // without provenance — never auto-regenerated; needs a manual clear once).
+    // A failed artifact is neither generated nor skipped — it's an error.
     for (const artifact of reconciliation.artifacts) {
-      if (artifact.regenerated) continue;
+      if (artifact.regenerated || failedKeys.has(artifact.key)) continue;
       result.skipped++;
       if (artifact.state === 'orphaned') {
         console.warn(`⚠️  ${artifact.key} is orphaned (output exists without CAS provenance) — not regenerated. Delete it to force a rebuild.`);
