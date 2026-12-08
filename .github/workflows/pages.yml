@@ -31,6 +31,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
+      options: --user 1001
     steps:
       - name: Checkout Virgil
         uses: actions/checkout@v4
@@ -46,9 +49,6 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-
-      - name: Install Playwright Chromium (for OG image rendering)
-        run: npx playwright install --with-deps chromium
 
       # Persist the CAS provenance store between runs so Virgil only regenerates
       # artifacts whose inputs actually changed — the whole point of CAS.
