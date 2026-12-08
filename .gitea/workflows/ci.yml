@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [tea, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # .npmrc reads GITEA_NPM_TOKEN to reach the private @whittakertech registry.
+      # Gitea forbids secret names starting with GITEA_, so the secret is NPM_READ_TOKEN.
+      GITEA_NPM_TOKEN: ${{ secrets.NPM_READ_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node (from .tool-versions)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
