@@ -1,0 +1,29 @@
+{
+  "brand": { "name": "WhittakerTech", "logo": "", "color": "#0b3d2e" },
+  "product": { "name": "Virgil × CAS Pages Demo", "logo": "", "version": "0.1.1" },
+  "outputs": [
+    {
+      "type": "og-image",
+      "id": "home",
+      "page": {
+        "title": "Virgil × CAS",
+        "url": "https://whittakertech.github.io/virgil/",
+        "description": "Incremental static-site artifacts, memoized by CAS"
+      }
+    },
+    {
+      "type": "sitemap",
+      "id": "sitemap",
+      "baseUrl": "https://whittakertech.github.io/virgil",
+      "pages": [
+        { "path": "/", "changefreq": "weekly", "priority": 1.0 }
+      ]
+    },
+    {
+      "type": "robots",
+      "id": "robots",
+      "rules": [ { "userAgent": "*", "allow": ["/"] } ],
+      "sitemap": "https://whittakertech.github.io/virgil/sitemap.xml"
+    }
+  ]
+}

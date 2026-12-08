@@ -27,6 +27,11 @@ export class PathResolver {
     return this.resolve('virgil.lock.json');
   }
 
+  // CAS provenance store — supersedes virgil.lock.json for incremental builds.
+  get cas(): string {
+    return this.resolve('virgil.cas.json');
+  }
+
   get manifest(): string {
     return this.resolve('virgil.manifest.json');
   }

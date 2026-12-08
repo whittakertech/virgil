@@ -3,6 +3,7 @@ dist/
 *.log
 .DS_Store
 virgil.lock.json
+virgil.cas.json
 virgil.manifest.json
 *.tmp
 .idea/

@@ -1,0 +1,84 @@
+name: GitHub Pages
+
+# Builds the demo site's SEO artifacts with Virgil (og-image + sitemap + robots),
+# memoizing change-detection through CAS, and deploys the result to GitHub Pages.
+#
+# Prerequisites (one-time):
+#   - Settings → Pages → Source: "GitHub Actions".
+#   - A `GITEA_NPM_TOKEN` repo secret with read access to the Gitea package
+#     registry, where @whittakertech/cas is installed from
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "examples/pages/**"
+      - "src/**"
+      - "package.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow one concurrent deployment; don't cancel an in-progress production deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Virgil
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+
+      - name: Install & build
+        env:
+          GITEA_NPM_TOKEN: ${{ secrets.GITEA_NPM_TOKEN }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Install Playwright Chromium (for OG image rendering)
+        run: npx playwright install --with-deps chromium
+
+      # Persist the CAS provenance store between runs so Virgil only regenerates
+      # artifacts whose inputs actually changed — the whole point of CAS.
+      - name: Restore CAS store + prior artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            examples/pages/virgil.cas.json
+            _site
+          key: virgil-cas-${{ hashFiles('examples/pages/virgil.spec.json', 'src/templates/**') }}
+          restore-keys: virgil-cas-
+
+      - name: Generate site artifacts with Virgil (incremental via CAS)
+        run: |
+          mkdir -p _site
+          cp examples/pages/index.html _site/index.html
+          node dist/cli.js build --root examples/pages --output "$GITHUB_WORKSPACE/_site" --verbose
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
